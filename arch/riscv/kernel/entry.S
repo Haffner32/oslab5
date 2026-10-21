@@ -1,8 +1,56 @@
     .extern trap_handler
+    .extern dummy
 
     .section .text.entry
     .align 2
     .globl _traps
+    .globl __dummy
+    .globl __switch_to
+
+__switch_to:
+    #a0 = prev, a1 = next
+
+    # Save prev context
+    sd ra, 32(a0)
+    sd sp, 40(a0)
+    sd s0, 48(a0)
+    sd s1, 56(a0)
+    sd s2, 64(a0)
+    sd s3, 72(a0)
+    sd s4, 80(a0)
+    sd s5, 88(a0)
+    sd s6, 96(a0)
+    sd s7, 104(a0)
+    sd s8, 112(a0)
+    sd s9, 120(a0)
+    sd s10, 128(a0)
+    sd s11, 136(a0)
+
+    # Restore next context
+    ld ra, 32(a1)
+    ld sp, 40(a1)
+    ld s0, 48(a1)
+    ld s1, 56(a1)
+    ld s2, 64(a1)
+    ld s3, 72(a1)
+    ld s4, 80(a1)
+    ld s5, 88(a1)
+    ld s6, 96(a1)
+    ld s7, 104(a1)
+    ld s8, 112(a1)
+    ld s9, 120(a1)
+    ld s10, 128(a1)
+    ld s11, 136(a1)
+
+    ret
+
+__dummy:
+    #1 load address of dummy in t0
+     la t0, dummy
+    #2 write address of dummy to sepc
+     csrw sepc, t0
+    #3  use sret to return from S-mode
+     sret
 
 _traps:
     #1. save 32 registers and sepc to stack
