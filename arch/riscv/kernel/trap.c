@@ -1,5 +1,6 @@
 #include "stdint.h"
 #include "printk.h"
+#include "proc.h"
 
 void clock_set_next_event(void);
 
@@ -11,6 +12,7 @@ void trap_handler(uint64_t scause, uint64_t sepc) {
       printk("[S] Supervisor Mode Timer Interrupt\n");
 
       clock_set_next_event();
+      do_timer();
     } else {
 
 

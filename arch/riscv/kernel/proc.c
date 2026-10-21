@@ -12,10 +12,58 @@ struct task_struct *idle;           // idle process
 struct task_struct *current;        // 指向当前运行线程的 task_struct
 struct task_struct *task[NR_TASKS]; // 线程数组，所有的线程都保存在此
 
+
+void schedule(void) {
+     while (1) {
+         uint64_t max_counter = 0;
+         struct task_struct *next = idle;
+
+        //Find the task with the largest counter
+         for (int i = 1; i < NR_TASKS; i++) {
+             if (task[i]->state == TASK_RUNNING &&
+                 task[i]->counter > max_counter) {
+                 max_counter = task[i]->counter;
+                 next = task[i];
+             }
+         }
+
+        //Switch to the thread with the largest counter
+         if (max_counter > 0) {
+            switch_to(next);
+            return;
+         }
+        
+        //If every threads counter is 0, set counter to its priority
+         for (int i = 1; i < NR_TASKS; i++) {
+             if (task[i]->state == TASK_RUNNING) {
+                 task[i]->counter = task[i]->priority;
+             }
+         }
+     }
+}
+
+
+
+void do_timer(void) {
+    if (current == idle || current->counter == 0) {
+        schedule();
+        return;
+    }
+
+    current->counter--;
+
+    if (current->counter == 0) {
+       schedule();
+    }
+}
+
+
 void switch_to(struct task_struct *next) {
     if (current == next) {
         return;
     }
+    printk("switch to [PID = %d PRIORITY = %d COUNTER = %d]\n",
+           next->pid, next->priority, next->counter);
 
     struct task_struct *prev = current;
     current = next;
@@ -56,6 +104,7 @@ void task_init() {
          task[i]->counter = 0;
          task[i]->priority = 
              rand() % (PRIORITY_MAX - PRIORITY_MIN + 1) + PRIORITY_MIN;
+         task[i]->pid = i;
          task[i]->thread.ra = (uint64_t)__dummy;
          task[i]->thread.sp = (uint64_t)task[i] + PGSIZE;
      }
