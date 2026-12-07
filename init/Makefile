@@ -1,3 +1,4 @@
+.PHONY: all clean
 C_SRC       = $(sort $(wildcard *.c))
 OBJ		    = $(patsubst %.c,%.o,$(C_SRC))
 

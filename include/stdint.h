@@ -1,6 +1,7 @@
 #ifndef __STDINT_H__
 #define __STDINT_H__
 
+#ifndef __ASSEMBLER__
 typedef signed char int8_t;
 typedef short int16_t;
 typedef int int32_t;
@@ -38,6 +39,7 @@ typedef uint64_t uint_least64_t;
 typedef uint64_t uintmax_t;
 
 typedef uint64_t uintptr_t;
+#endif
 
 #define INT8_MIN ((int8_t)0x80)
 #define INT16_MIN ((int16_t)0x8000)

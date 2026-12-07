@@ -8,3 +8,15 @@ void *memset(void *dest, int c, uint64_t n) {
     }
     return dest;
 }
+
+void *memcpy(void *dst, const void *src, uint64_t n)
+{
+    unsigned char *d = dst;
+    const unsigned char *s = src;
+
+    for (uint64_t i = 0; i < n; i++) {
+        d[i] = s[i];
+    }
+
+    return dst;
+}
