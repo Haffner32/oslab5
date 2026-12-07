@@ -280,3 +280,174 @@ uint64_t do_mmap(struct mm_struct *mm, uint64_t addr, uint64_t len,
 
     return addr;
 }
+
+extern void __ret_from_fork(void);
+
+/*
+ * Return the level-0 PTE for va, or NULL if an intermediate
+ * page-table entry is missing. This lab uses 4 KiB user pages.
+ */
+static uint64_t *walk_user_pte(uint64_t *root, uint64_t va)
+{
+    uint64_t *table = root;
+
+    for (int level = 2; level > 0; level--) {
+        uint64_t index = (va >> (12 + 9 * level)) & 0x1ff;
+        uint64_t pte = table[index];
+
+        if (!(pte & PTE_V)) {
+            return NULL;
+        }
+
+        // This lab does not use superpage mappings for user memory.
+        if (pte & PTE_RWX_MASK) {
+            return NULL;
+        }
+
+        uint64_t next_pa = ((pte >> 10) & PTE_PPN_MASK) << 12;
+        table = (uint64_t *)(next_pa + PA2VA_OFFSET);
+    }
+
+    uint64_t index = (va >> 12) & 0x1ff;
+    return &table[index];
+}
+
+static int copy_vmas(struct task_struct *child)
+{
+    for (struct vm_area_struct *vma = current->mm.mmap;
+         vma != NULL;
+         vma = vma->vm_next) {
+        if (do_mmap(&child->mm,
+                    vma->vm_start,
+                    vma->vm_end - vma->vm_start,
+                    vma->vm_pgoff,
+                    vma->vm_filesz,
+                    vma->vm_flags) == 0) {
+            return -1;
+        }
+    }
+
+    return 0;
+}
+
+static int copy_mapped_user_pages(struct task_struct *child)
+{
+    for (struct vm_area_struct *vma = current->mm.mmap;
+         vma != NULL;
+         vma = vma->vm_next) {
+        uint64_t va_start = PGROUNDDOWN(vma->vm_start);
+        uint64_t va_end = PGROUNDUP(vma->vm_end);
+
+        for (uint64_t va = va_start; va < va_end; va += PGSIZE) {
+            uint64_t *parent_pte = walk_user_pte(current->pgd, va);
+
+            if (parent_pte == NULL ||
+                !(*parent_pte & PTE_V) ||
+                !(*parent_pte & PTE_RWX_MASK)) {
+                // This VMA page has not been demand-paged yet.
+                continue;
+            }
+
+            uint64_t *child_pte = walk_user_pte(child->pgd, va);
+            if (child_pte != NULL && (*child_pte & PTE_V)) {
+                // Avoid copying a page twice if rounded VMA ranges overlap.
+                continue;
+            }
+
+            void *child_page = alloc_page();
+            if (child_page == NULL) {
+                return -1;
+            }
+
+            uint64_t parent_pa =
+                ((*parent_pte >> 10) & PTE_PPN_MASK) << 12;
+            void *parent_page = (void *)(parent_pa + PA2VA_OFFSET);
+
+            memcpy(child_page, parent_page, PGSIZE);
+
+            uint64_t child_pa =
+                (uint64_t)child_page - PA2VA_OFFSET;
+            uint64_t perm = *parent_pte & 0xff;
+
+            create_mapping(child->pgd, va, child_pa, PGSIZE, perm);
+        }
+    }
+
+    return 0;
+}
+
+uint64_t do_fork(struct pt_regs *regs)
+{
+    if (nr_tasks >= NR_TASKS) {
+        printk("do_fork: task table is full\n");
+        return (uint64_t)-1;
+    }
+
+    /*
+     * regs points into the parent's kernel-stack page.
+     * Preserve its offset when locating the copied child frame.
+     */
+    uint64_t regs_offset = (uint64_t)regs - (uint64_t)current;
+
+    struct task_struct *child =
+        (struct task_struct *)kalloc();
+
+    if (child == NULL) {
+        printk("do_fork: cannot allocate child task page\n");
+        return (uint64_t)-1;
+    }
+
+    // Copy task_struct and the active kernel stack, including the trap frame.
+    memcpy(child, current, PGSIZE);
+
+    child->pid = nr_tasks;
+    child->state = TASK_RUNNING;
+
+    child->mm.mmap = NULL;
+
+    // Give the child a fresh root page table with the kernel mappings.
+    child->pgd = (uint64_t *)alloc_page();
+    if (child->pgd == NULL) {
+        printk("do_fork: cannot allocate child page table\n");
+        return (uint64_t)-1;
+    }
+    memcpy(child->pgd, swapper_pg_dir, PGSIZE);
+
+    if (copy_vmas(child) != 0) {
+        printk("do_fork: cannot copy VMA list\n");
+        return (uint64_t)-1;
+    }
+
+    if (copy_mapped_user_pages(child) != 0) {
+        printk("do_fork: cannot copy mapped user page\n");
+        return (uint64_t)-1;
+    }
+
+    struct pt_regs *child_regs =
+        (struct pt_regs *)((uint64_t)child + regs_offset);
+
+    // Parent's fork() returns the child PID; child's fork() returns 0.
+    child_regs->x[10] = 0;
+
+    // Resume after the ecall instruction in the child.
+    child_regs->sepc += 4;
+
+    /*
+     * entry.S pads the stack by 8 bytes before calling trap_handler.
+     * The child resumes at the instruction that removes that padding.
+     */
+    child->thread.ra = (uint64_t)__ret_from_fork;
+    child->thread.sp = (uint64_t)child_regs - 8;
+
+    // The child begins in S-mode trap-return code.
+    child->thread.sscratch = 0;
+
+    // Publish the fully initialized child to the scheduler.
+    task[nr_tasks] = child;
+    nr_tasks++;
+
+    printk("[PID = %lu] forked from [PID = %lu]\n",
+           child->pid, current->pid);
+
+    return child->pid;
+}
