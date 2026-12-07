@@ -6,7 +6,7 @@
 #if TEST_SCHED
 #define NR_TASKS (1 + 4)    // 测试时线程数量
 #else
-#define NR_TASKS (1 + 4)   // 用于控制最大线程数量（idle 线程 + 31 内核线程）
+#define NR_TASKS (1 + 8)   // 用于控制最大线程数量（idle 线程 + 31 内核线程）
 #endif
 
 #define TASK_RUNNING 0      // 为了简化实验，所有的线程都只有一种状态
@@ -19,6 +19,7 @@
 #define VM_WRITE 0X4
 #define VM_EXEC 0x8
 
+extern uint64_t nr_tasks;
 struct mm_struct;
 
 struct vm_area_struct {
@@ -35,6 +36,14 @@ struct vm_area_struct {
 struct mm_struct {
     struct vm_area_struct *mmap;
 };
+
+struct pt_regs {
+    uint64_t x[32];
+    uint64_t sepc;
+    uint64_t sstatus;
+};
+
+uint64_t do_fork(struct pt_regs *regs);
 
 /* 线程状态段数据结构 */
 struct thread_struct {

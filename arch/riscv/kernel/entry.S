@@ -161,6 +161,8 @@ sd_trap_hdl:
     # aligned, pad by 8 for the C call, then remove the pad afterward.
     addi  sp, sp, -8
     call  trap_handler
+    .globl __ret_from_fork
+__ret_from_fork:
     addi  sp, sp, 8
 
     # Set sscratch for the next trap. SPP=0 means return to U-Mode;

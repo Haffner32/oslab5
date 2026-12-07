@@ -17,7 +17,7 @@ struct task_struct *next);
 struct task_struct *idle;           // idle process
 struct task_struct *current;        // 指向当前运行线程的 task_struct
 struct task_struct *task[NR_TASKS]; // 线程数组，所有的线程都保存在此
-
+uint64_t nr_tasks;
 
 static uint64_t get_user_sstatus(void) {
      uint64_t sstatus;
@@ -34,7 +34,7 @@ void schedule(void) {
          struct task_struct *next = idle;
 
         //Find the task with the largest counter
-         for (int i = 1; i < NR_TASKS; i++) {
+         for (int i = 1; i < nr_tasks; i++) {
              if (task[i]->state == TASK_RUNNING &&
                  task[i]->counter > max_counter) {
                  max_counter = task[i]->counter;
@@ -49,7 +49,7 @@ void schedule(void) {
          }
         
         //If every threads counter is 0, set counter to its priority
-         for (int i = 1; i < NR_TASKS; i++) {
+         for (int i = 1; i < nr_tasks; i++) {
              if (task[i]->state == TASK_RUNNING) {
                  task[i]->counter = task[i]->priority;
              }
@@ -114,7 +114,8 @@ void task_init() {
     Elf64_Phdr *phdrs =
 	(Elf64_Phdr *)(_sramdisk + ehdr->e_phoff);
 
-    for (int i = 1; i < NR_TASKS; i++) {
+    nr_tasks = 2;
+    for (int i = 1; i < nr_tasks; i++) {
          task[i] = (struct task_struct *)kalloc();
          if (task[i] == 0) {
             printk("task_init: failed to allocate task\n");

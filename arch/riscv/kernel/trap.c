@@ -9,12 +9,6 @@
 
 extern char _sramdisk[];
 
-struct pt_regs {
-     uint64_t x[32];
-     uint64_t sepc;
-     uint64_t sstatus;
-};
-
 void clock_set_next_event(void);
 
 static void page_fault_error(uint64_t cause, uint64_t sepc, uint64_t stval,
@@ -37,6 +31,8 @@ void do_page_fault(struct pt_regs *regs)
 
     uint64_t cause = scause & 0x7fffffffffffffffUL;
     uint64_t bad_address = stval;
+    printk("[PF] pid=%lu cause=%lu pc=%lx addr=%lx\n",
+       current->pid, cause, regs->sepc, bad_address);
 
     struct vm_area_struct *vma =
         find_vma(&current->mm, bad_address);
@@ -100,7 +96,8 @@ void do_page_fault(struct pt_regs *regs)
     uint64_t page_pa = (uint64_t)page - PA2VA_OFFSET;
 
     create_mapping(current->pgd, page_va, page_pa, PGSIZE, perm);
-
+    printk("[PF] mapped va=%lx pa=%lx perm=%lx\n",
+       page_va, page_pa, perm);
     // Leave regs->sepc unchanged so the faulting instruction is retried.
 }
 
@@ -134,6 +131,10 @@ void trap_handler(uint64_t scause, uint64_t sepc, struct pt_regs *regs) {
         case 172:            // SYS_GETPID
             regs->x[10] = sys_getpid();          // return value in a0
             break;
+
+	case SYS_CLONE:
+	   regs->x[10] = do_fork(regs);
+	   break;
 
         default:
             printk("Unknown syscall: %lu\n", regs->x[17]);
