@@ -120,6 +120,8 @@ void task_init() {
             printk("task_init: failed to allocate task\n");
             return;
          }
+
+        task[i]->mm.mmap = NULL;
 	task[i]->pgd = (uint64_t *)alloc_page();
 
 	if (task[i]->pgd == NULL) {
@@ -150,52 +152,37 @@ void task_init() {
          for (int j = 0; j < ehdr->e_phnum; j++) {
             Elf64_Phdr *phdr = &phdrs[j];
 
-            if (phdr->p_type != PT_LOAD || phdr->p_memsz == 0)
-                continue;
+    	    if (phdr->p_type != PT_LOAD || phdr->p_memsz == 0) {
+        	continue;
+    	    }
 
-            uint64_t page_off = phdr->p_vaddr & (PGSIZE - 1);
-            uint64_t pages =
-                (page_off + phdr->p_memsz + PGSIZE - 1) / PGSIZE;
+    	    uint64_t vm_flags = 0;
 
-            void *seg_mem = alloc_pages(pages);
-            if (seg_mem == 0) {
-                printk("task_init: failed to allocate ELF segment\n");
-                return;
-            }
+    	    if (phdr->p_flags & PF_R) vm_flags |= VM_READ;
+    	    if (phdr->p_flags & PF_W) vm_flags |= VM_WRITE;
+    	    if (phdr->p_flags & PF_X) vm_flags |= VM_EXEC;
 
-            /* Zero first; this also initializes the p_memsz - p_filesz BSS tail. */
-            memset(seg_mem, 0, pages * PGSIZE);
-
-            /* Copy file contents to the segment's offset within the allocated pages. */
-            memcpy((char *)seg_mem + page_off,
-                   _sramdisk + phdr->p_offset,
-                   phdr->p_filesz);
-
-            /* Convert ELF R/W/X flags to this kernel's PTE permission bits. */
-            uint64_t perm = PTE_V | PTE_U;
-            if (phdr->p_flags & PF_R) perm |= PTE_R;
-            if (phdr->p_flags & PF_W) perm |= PTE_W;
-            if (phdr->p_flags & PF_X) perm |= PTE_X;
-
-            create_mapping(task[i]->pgd,
-                           phdr->p_vaddr,
-                           VA2PA((uint64_t)seg_mem) + page_off,
-                           phdr->p_memsz,
-                           perm);
+    	    if (do_mmap(&task[i]->mm,
+                	phdr->p_vaddr,
+                	phdr->p_memsz,
+                	phdr->p_offset,
+                	phdr->p_filesz,
+                	vm_flags) == 0) {
+        	printk("task_init: failed to create ELF VMA\n");
+        	return;
+    	    }
         }
 
         // Give each task a private user stack at the top of user space.
-        void *user_stack = alloc_page();
-        if (user_stack == 0) {
-            printk("task_init: failed to allocate user stack\n");
-            return;
-        }
-        
-        create_mapping(task[i]->pgd,
-                       USER_END - PGSIZE,
-                       VA2PA((uint64_t)user_stack),
-                       PGSIZE,
-                       PTE_V | PTE_R | PTE_W | PTE_U);
+        if (do_mmap(&task[i]->mm,
+            	    USER_END - PGSIZE,
+            	    PGSIZE,
+            	    0,
+            	    0,
+            	    VM_ANON | VM_READ | VM_WRITE) == 0) {
+    	    printk("task_init: failed to create stack VMA\n");
+    	    return;
+	}
 
      }
 
@@ -240,4 +227,55 @@ void dummy() {
             #endif
         }
     }
+}
+
+struct vm_area_struct *find_vma(struct mm_struct *mm, uint64_t addr) {
+
+    if  (mm == NULL) {
+	return NULL;
+    }
+
+    for (struct vm_area_struct *vma = mm->mmap;
+         vma != NULL;
+         vma = vma->vm_next) {
+        if (vma->vm_start <= addr && addr < vma->vm_end) {
+           return vma;
+         }
+      }
+
+     return NULL;
+}
+
+uint64_t do_mmap(struct mm_struct *mm, uint64_t addr, uint64_t len,
+                 uint64_t vm_pgoff, uint64_t vm_filesz, uint64_t flags)
+{
+    if (mm == NULL || len == 0 || addr + len < addr) {
+        return 0;
+    }
+
+    struct vm_area_struct *vma =
+        (struct vm_area_struct *)kalloc();
+
+    if (vma == NULL) {
+        return 0;
+    }
+
+    vma->vm_mm = mm;
+    vma->vm_start = addr;
+    vma->vm_end = addr + len;
+    vma->vm_flags = flags;
+    vma->vm_pgoff = vm_pgoff;
+    vma->vm_filesz = vm_filesz;
+
+    // Insert at the head of the VMA list.
+    vma->vm_prev = NULL;
+    vma->vm_next = mm->mmap;
+
+    if (mm->mmap != NULL) {
+        mm->mmap->vm_prev = vma;
+    }
+
+    mm->mmap = vma;
+
+    return addr;
 }

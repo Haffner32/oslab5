@@ -14,6 +14,28 @@
 #define PRIORITY_MIN 1
 #define PRIORITY_MAX 10
 
+#define VM_ANON 0x1
+#define VM_READ 0x2
+#define VM_WRITE 0X4
+#define VM_EXEC 0x8
+
+struct mm_struct;
+
+struct vm_area_struct {
+    struct mm_struct *vm_mm;
+    uint64_t vm_start;
+    uint64_t vm_end;
+    struct vm_area_struct *vm_next;
+    struct vm_area_struct *vm_prev;
+    uint64_t vm_flags;
+    uint64_t vm_pgoff;
+    uint64_t vm_filesz;
+};
+
+struct mm_struct {
+    struct vm_area_struct *mmap;
+};
+
 /* 线程状态段数据结构 */
 struct thread_struct {
     uint64_t ra;
@@ -31,6 +53,7 @@ struct task_struct {
 
     struct thread_struct thread;
     uint64_t *pgd; //User-mode page table
+    struct mm_struct mm;
 };
 
 extern struct task_struct *current;
@@ -49,5 +72,10 @@ void switch_to(struct task_struct *next);
 
 /* dummy funciton: 一个循环程序，循环输出自己的 pid 以及一个自增的局部变量 */
 void dummy();
+
+struct vm_area_struct *find_vma(struct mm_struct *mm, uint64_t addr);
+
+uint64_t do_mmap(struct mm_struct *mm, uint64_t addr, uint64_t len,
+                 uint64_t vm_pgoff, uint64_t vm_filesz, uint64_t flags);
 
 #endif
