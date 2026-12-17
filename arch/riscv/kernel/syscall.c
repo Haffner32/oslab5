@@ -1,18 +1,21 @@
 #include "syscall.h"
 #include "printk.h"
 #include "proc.h"
+#include "fs.h"
 
 int64_t sys_write(unsigned int fd, const char *buf, size_t count)
 {
-    if (fd != 1 || (buf == NULL && count != 0)) {
-        return -1;
+    int64_t ret;
+    struct file *file = &(current->files->fd_array[fd]);
+    if (file->opened == 0) {
+	printk("file not opened\n");
+	return ERROR_FILE_NOT_OPEN;
+    } else {
+	if (file->perms & FILE_WRITABLE) {
+	ret = file->write(file, buf, count);
+	return ret;
+    	}
     }
-
-    for (size_t i = 0; i < count; i++) {
-        printk("%c", buf[i]);
-    }
-
-    return (int64_t)count;
 }
 
 int64_t sys_getpid(void)

@@ -6,6 +6,7 @@
 #include "vm.h"
 #include <string.h>
 #include "elf.h"
+#include "fs.h"
 
 extern void __dummy();
 extern char _sramdisk[];
@@ -94,7 +95,7 @@ void switch_to(struct task_struct *next) {
 
 void task_init() {
     srand(2024);
-
+    file_init();
     idle = (struct task_struct *) kalloc();
     if (idle == 0) {
         printk("task_init: failed to allocate idle task\n");

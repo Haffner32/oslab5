@@ -16,6 +16,7 @@ CFLAG	:=	$(CF) $(INCLUDE) -DTEST_SCHED=$(TEST_SCHED)
 
 .PHONY:all run debug clean
 all: clean
+	$(MAKE) -C fs all
 	$(MAKE) -C user all
 	$(MAKE) -C lib all
 	$(MAKE) -C init all
