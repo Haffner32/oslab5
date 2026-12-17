@@ -136,6 +136,14 @@ void trap_handler(uint64_t scause, uint64_t sepc, struct pt_regs *regs) {
 	   regs->x[10] = do_fork(regs);
 	   break;
 
+	case 63:          //SYS_READ
+	    regs->x[10] = sys_read(
+               (unsigned int)regs->x[10],
+	       (char *)regs->x[11],
+		(size_t)regs->x[12]
+	    );
+	    break;
+
         default:
             printk("Unknown syscall: %lu\n", regs->x[17]);
             regs->x[10] = (uint64_t)-1;

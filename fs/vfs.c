@@ -17,6 +17,11 @@ char uart_getchar() {
 
 int64_t stdin_read(struct file *file, void *buf, uint64_t len) {
     // todo: use uart_getchar() to get `len` chars
+    char *out = buf;
+    for (uint64_t i = 0; i < len; i++) {
+	out[i] = uart_getchar();
+    }
+    return len;
 }
 
 int64_t stdout_write(struct file *file, const void *buf, uint64_t len) {

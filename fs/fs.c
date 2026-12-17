@@ -2,7 +2,6 @@
 #include "vfs.h"
 #include "mm.h"
 #include "string.h"
-#include <string.h>
 #include "printk.h"
 #include "fat32.h"
 
@@ -65,10 +64,10 @@ int32_t file_open(struct file* file, const char* path, int flags) {
         file->fat32_file = fat32_open_file(path);
         // todo: check if fat32_file is valid (i.e. successfully opened) and return
     } else if (file->fs_type == FS_TYPE_EXT2) {
-        printk(RED "Unsupport ext2\n" CLEAR);
+        printk("Unsupport ext2\n");
         return -1;
     } else {
-        printk(RED "Unknown fs type: %s\n" CLEAR, path);
+        printk("Unknown fs type: %s\n" , path);
         return -1;
     }
 }

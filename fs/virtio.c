@@ -1,5 +1,6 @@
 #include "virtio.h"
 #include "mm.h"
+#include "printk.h"
 
 #define virt_to_phys(va) ((uint64_t)(va) - PA2VA_OFFSET)
 
@@ -135,7 +136,8 @@ void virtio_blk_init() {
     boot_signature[1] = buf[511];
 
     if (boot_signature[0] != 0x55 || boot_signature[1] != 0xaa) {
-        Err("[S] mbr boot signature not found!");
+        printk("[S] mbr boot signature not found!\n");
+	while (1) { }
     }
 
     printk("...virtio_blk_init done!\n");
