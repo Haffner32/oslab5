@@ -70,6 +70,9 @@ void setup_vm_final() {
 
     create_mapping(swapper_pg_dir, rw_start, rw_pa, rw_size,
                PTE_V | PTE_R | PTE_W);
+
+    // create mapping for Virtio device
+    create_mapping(swapper_pg_dir, io_to_virt(VIRTIO_START), VIRTIO_START, VIRTIO_SIZE * VIRTIO_COUNT, PTE_W | PTE_R | PTE_V);
     
     // set satp with swapper_pg_dir
 

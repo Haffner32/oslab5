@@ -144,6 +144,28 @@ void trap_handler(uint64_t scause, uint64_t sepc, struct pt_regs *regs) {
 	    );
 	    break;
 
+	case 56: //SYS_OPENAT
+	    regs->x[10] = sys_openat(
+		(int)regs->x[10],
+		(const char *)regs->x[11],
+		(int)regs->x[12],
+		);
+		break;
+
+	case 57:  //SYS_CLOSE
+	    regs->x[10] = sys_close(
+		(int)regs->x[10]
+		);
+		break;
+
+	case 62: //SYS_LSEEK
+	    regs->x[10] = sys_lseek(
+		(int)regs->x[10],
+		(int)regs->x[11],
+		(int)regs->x[12]
+		);
+		break;
+
         default:
             printk("Unknown syscall: %lu\n", regs->x[17]);
             regs->x[10] = (uint64_t)-1;

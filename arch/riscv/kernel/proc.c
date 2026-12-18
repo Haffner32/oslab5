@@ -95,7 +95,6 @@ void switch_to(struct task_struct *next) {
 
 void task_init() {
     srand(2024);
-    file_init();
     idle = (struct task_struct *) kalloc();
     if (idle == 0) {
         printk("task_init: failed to allocate idle task\n");
@@ -122,6 +121,12 @@ void task_init() {
             printk("task_init: failed to allocate task\n");
             return;
          }
+
+	task[i]->files = file_init();
+	if (task[i]->files == NULL) {
+    		printk("task_init: failed to allocate file table\n");
+    		return;
+	}
 
         task[i]->mm.mmap = NULL;
 	task[i]->pgd = (uint64_t *)alloc_page();

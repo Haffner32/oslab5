@@ -7,6 +7,8 @@
     .extern _traps
     .extern mm_init
     .extern task_init
+    .extern virtio_dev_init
+    .extern mbr_init
 
     .section .text.init
     .globl _start
@@ -21,6 +23,9 @@ _start:
     call mm_init
     call setup_vm_final
     call task_init
+    # Initialize virtio dev and mbr reading 
+    call virtio_dev_init
+    call mbr_init
 
     # Set stvec = _traps
     la t0, _traps
